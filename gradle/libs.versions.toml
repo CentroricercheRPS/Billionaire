@@ -1,0 +1,14 @@
+[versions]
+kotlin = "2.4.21"
+jline = "4.5.0"
+mordant = "3.1.1"
+shadow = "9.6.1"
+
+[libraries]
+jline-terminal = { module = "org.jline:jline-terminal", version.ref = "jline" }
+jline-terminal-jni = { module = "org.jline:jline-terminal-jni", version.ref = "jline" }
+mordant = { module = "com.github.ajalt.mordant:mordant", version.ref = "mordant" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
