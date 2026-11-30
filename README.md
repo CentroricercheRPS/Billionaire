@@ -147,6 +147,36 @@ billionaire/               the library
 demo/                      demo application
 ```
 
+## Publishing
+
+The [`Publish library`](.github/workflows/publish.yml) workflow builds, tests and publishes the library to
+GitHub Packages as `dev.billionaire:billionaire`:
+
+- push a tag such as `v0.2.0` to publish version `0.2.0`;
+- or run the workflow by hand (Actions → Publish library → Run workflow), optionally with a version;
+  without one it publishes `0.1.0-SNAPSHOT`.
+
+To use it in another Gradle project (GitHub Packages requires a token with `read:packages` even for
+reading):
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://maven.pkg.github.com/CentroricercheRPS/Billionaire") {
+        credentials {
+            username = providers.gradleProperty("gh_user").get()
+            password = providers.gradleProperty("gh_token").get()
+        }
+    }
+}
+
+dependencies {
+    implementation("dev.billionaire:billionaire:0.2.0")
+}
+```
+
+Local builds use the version `0.1.0-SNAPSHOT`; `-PreleaseVersion=x.y.z` overrides it.
+
 ## Tests
 
 `.\gradlew.bat test` runs 22 tests: input parser (legacy and kitty sequences, mouse, paste, replies),

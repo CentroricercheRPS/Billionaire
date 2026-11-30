@@ -1,0 +1,45 @@
+name: Publish library
+
+# Publishes the `billionaire` library to GitHub Packages (Maven).
+# - Pushing a tag like v0.2.0 publishes version 0.2.0.
+# - Running the workflow by hand publishes <version>, or 0.1.0-SNAPSHOT when left empty.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish (empty = 0.1.0-SNAPSHOT)"
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Determine version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            v="${GITHUB_REF_NAME#v}"
+          else
+            v="${{ inputs.version }}"
+          fi
+          echo "value=${v:-0.1.0-SNAPSHOT}" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test and publish
+        run: ./gradlew :billionaire:build :billionaire:publish -PreleaseVersion=${{ steps.version.outputs.value }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

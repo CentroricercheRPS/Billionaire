@@ -5,5 +5,6 @@ plugins {
 
 subprojects {
     group = "dev.billionaire"
-    version = "0.1.0"
+    // CI passes -PreleaseVersion=<tag without the leading "v">; local builds are snapshots.
+    version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
 }
