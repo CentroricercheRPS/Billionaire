@@ -11,6 +11,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ktui-project"
+rootProject.name = "billionaire-project"
 
-include("ktui", "demo")
+include("billionaire", "demo")

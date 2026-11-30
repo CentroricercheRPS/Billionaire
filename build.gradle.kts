@@ -4,6 +4,6 @@ plugins {
 }
 
 subprojects {
-    group = "dev.ktui"
+    group = "dev.billionaire"
     version = "0.1.0"
 }

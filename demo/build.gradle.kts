@@ -19,17 +19,17 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":ktui"))
+    implementation(project(":billionaire"))
 }
 
 application {
-    mainClass.set("dev.ktui.demo.DemoKt")
-    applicationName = "ktui-demo"
+    mainClass.set("dev.billionaire.demo.DemoKt")
+    applicationName = "billionaire-demo"
     applicationDefaultJvmArgs = listOf("-Djava.awt.headless=true", "-Dfile.encoding=UTF-8")
 }
 
 tasks.shadowJar {
-    archiveBaseName.set("ktui-demo")
+    archiveBaseName.set("billionaire-demo")
     archiveClassifier.set("all")
     archiveVersion.set("")
     // Mordant registers one terminal interface per module (JNA, FFM, GraalVM): merge the service files.
@@ -38,7 +38,7 @@ tasks.shadowJar {
     filesMatching("META-INF/services/**") { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
     manifest {
         attributes(
-            "Main-Class" to "dev.ktui.demo.DemoKt",
+            "Main-Class" to "dev.billionaire.demo.DemoKt",
             // JDK 22+: allow JLine/Mordant native access without warnings (ignored by older JVMs).
             "Enable-Native-Access" to "ALL-UNNAMED",
         )

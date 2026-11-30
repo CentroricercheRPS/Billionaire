@@ -1,166 +1,166 @@
-# ktui — Terminal UI ricca per Kotlin
+# Billionaire — a rich terminal UI for Kotlin
 
-Libreria Kotlin per interfacce da terminale con **widget disegnati come grafica** tramite il
-[protocollo grafico di kitty](https://sw.kovidgoyal.net/kitty/graphics-protocol/), con supporto completo di
-**mouse** e **scorciatoie da tastiera**. Se il terminale non supporta il protocollo kitty, la stessa
-interfaccia viene disegnata a caratteri con **Mordant + JLine**: il codice dell'applicazione non cambia.
+A Kotlin library for terminal user interfaces whose **widgets are drawn as graphics** through the
+[kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/), with full **mouse** and
+**keyboard shortcut** support. When the terminal does not support the kitty protocol, the same interface
+is drawn with characters using **Mordant + JLine**: application code does not change.
 
-| Terminale con protocollo kitty (kitty, WezTerm, Ghostty) | Fallback Mordant + JLine (qualsiasi terminale) |
+| Terminal with the kitty protocol (kitty, WezTerm, Ghostty) | Mordant + JLine fallback (any terminal) |
 |---|---|
-| ![kitty](docs/screenshots/kitty-0.png) | ![testo](docs/screenshots/text-0.png) |
-| ![editor](docs/screenshots/kitty-1.png) | ![immagine](docs/screenshots/text-3.png) |
+| ![kitty](docs/screenshots/kitty-0.png) | ![text](docs/screenshots/text-0.png) |
+| ![editor](docs/screenshots/kitty-1.png) | ![image](docs/screenshots/text-3.png) |
 
-Altri screenshot in [`docs/screenshots`](docs/screenshots) (dialogo modale, lista, tema chiaro).
+More screenshots in [`docs/screenshots`](docs/screenshots) (modal dialog, list, light theme).
 
-## Caratteristiche
+## Features
 
-- **Widget**: `Label`, `Button` (mnemonici `&`), `TextField` (password, selezione, clipboard),
-  `TextArea` scrollabile (editor con selezione da mouse e tastiera, undo/redo, auto-indent, numeri di riga,
-  rotella, scrollbar trascinabile), `CheckBox`, `RadioGroup`, `Slider`, `ProgressBar`, `ListView`
-  (ricerca digitando, doppio click), `TabView`, `ImageView`, `StatusBar` cliccabile, `Panel`, `Separator`,
-  `Spacer`, dialoghi modali (`showDialog`, `alert`, `confirm`).
-- **Layout**: `Column` / `Row` / `Panel` con dimensioni `Auto`, `Fixed(n)` o `Fill(peso)`, `padding`,
-  `spacing`, allineamenti; DSL Kotlin per costruire l'albero dei widget.
-- **Mouse**: click, doppio/triplo click, drag con cattura, rotella, hover. Con kitty la posizione è al
-  pixel (modalità SGR-Pixels 1016): slider e scrollbar si muovono in modo fluido.
-- **Tastiera**: Tab / Shift+Tab per il focus, scorciatoie globali (`app.shortcut("Ctrl+S") { … }`),
-  binding per widget (`widget.bind("F5") { … }`), Alt+lettera per i mnemonici, protocollo tastiera kitty
-  (Esc, Ctrl+Shift+… senza ambiguità), bracketed paste, copia nella clipboard di sistema via OSC 52.
-- **Temi** scuro e chiaro (`Theme.dark()`, `Theme.light()`), cambiabili a runtime.
+- **Widgets**: `Label`, `Button` (`&` mnemonics), `TextField` (password mode, selection, clipboard),
+  scrollable `TextArea` (an editor with mouse and keyboard selection, undo/redo, auto-indent, line numbers,
+  mouse wheel, draggable scrollbar), `CheckBox`, `RadioGroup`, `Slider`, `ProgressBar`, `ListView`
+  (type-ahead, double click), `TabView`, `ImageView`, clickable `StatusBar`, `Panel`, `Separator`,
+  `Spacer`, modal dialogs (`showDialog`, `alert`, `confirm`).
+- **Layout**: `Column` / `Row` / `Panel` with `Auto`, `Fixed(n)` or `Fill(weight)` sizes, `padding`,
+  `spacing` and alignment; a Kotlin DSL to build the widget tree.
+- **Mouse**: click, double/triple click, drag with capture, wheel, hover. With kitty the pointer position
+  has pixel precision (SGR-Pixels mode 1016), so sliders and scrollbars move smoothly.
+- **Keyboard**: Tab / Shift+Tab focus traversal, global shortcuts (`app.shortcut("Ctrl+S") { … }`),
+  per-widget bindings (`widget.bind("F5") { … }`), Alt+letter mnemonics, the kitty keyboard protocol
+  (unambiguous Esc, Ctrl+Shift+…), bracketed paste, copy to the system clipboard through OSC 52.
+- **Themes**: dark and light (`Theme.dark()`, `Theme.light()`), switchable at runtime.
 
-## Come funziona
+## How it works
 
-All'avvio `App` apre il terminale con JLine (raw mode, schermo alternativo) e interroga il terminale:
-query grafica kitty (`a=q`), protocollo tastiera kitty (`CSI ? u`), DECRQM per synchronized output (2026),
-resize in-band (2048) e mouse al pixel (1016), dimensione della cella in pixel (`CSI 16 t`), nome del
-terminale (XTVERSION). L'ultima query è Primary Device Attributes, a cui risponde ogni terminale: quando
-arriva, ogni domanda rimasta senza risposta vale "non supportato" (nessuna attesa inutile).
+On startup `App` opens the terminal with JLine (raw mode, alternate screen) and queries it: kitty graphics
+query (`a=q`), kitty keyboard protocol (`CSI ? u`), DECRQM for synchronized output (2026), in-band resize
+(2048) and pixel mouse (1016), cell size in pixels (`CSI 16 t`) and terminal name (XTVERSION). The last
+query is Primary Device Attributes, which every terminal answers: when that reply arrives, every
+unanswered question means "not supported", so there is no needless waiting.
 
-- **Backend kitty** (`render/pixel`): lo schermo è un framebuffer Java2D (headless) grande
-  `colonne × larghezza cella` pixel; i widget sono disegnati con forme anti-aliased, gradienti, ombre e font
-  veri (proporzionale per l'interfaccia, monospazio scalato esattamente sulla griglia per il testo
-  modificabile). Il framebuffer è diviso in tile da 16×4 celle e vengono trasmessi **solo i tile cambiati**
-  (RGB compresso zlib, base64, chunk da 4096 byte, `a=T` con id stabile, così l'immagine viene sostituita
-  sul posto), dentro un *synchronized update* per evitare tearing. Un widget che cambia ridisegna solo la
-  propria area.
-- **Backend testuale** (`render/text`): gli stessi widget sono disegnati in un buffer di celle (box drawing,
-  mezzi blocchi e blocchi a 1/8 per scrollbar e progress bar fluide, immagini a mezzi blocchi `▀`). A ogni
-  frame vengono scritte solo le celle cambiate, con gli stili generati da **Mordant**, che adatta i colori
-  del tema al terminale (truecolor, 256 o 16 colori). Input, raw mode e dimensioni passano da **JLine**.
+- **Kitty backend** (`render/pixel`): the screen is a headless Java2D frame buffer of
+  `columns × cell width` pixels. Widgets are drawn with anti-aliased shapes, gradients, shadows and real
+  fonts (a proportional font for the UI, a monospaced font scaled exactly onto the cell grid for editable
+  text). The frame buffer is split into 16×4-cell tiles and **only changed tiles are sent** (zlib
+  compressed RGB, base64, 4096-byte chunks, `a=T` with a stable id so the image is replaced in place),
+  inside a *synchronized update* to avoid tearing. A widget that changes repaints only its own area.
+- **Text backend** (`render/text`): the same widgets are drawn into a cell buffer (box drawing, half and
+  1/8 blocks for smooth scrollbars and progress bars, images as `▀` half blocks). Each frame writes only
+  the cells that changed, styled by **Mordant**, which adapts the theme colors to the terminal
+  (truecolor, 256 or 16 colors). Input, raw mode and sizing go through **JLine**.
 
-Il backend kitty viene scelto automaticamente quando il terminale risponde `OK` alla query grafica (e non
-si è dentro tmux); altrimenti si usa il fallback.
+The kitty backend is picked automatically when the terminal answers `OK` to the graphics query (and the
+program is not running inside tmux); otherwise the text fallback is used.
 
-## Requisiti
+## Requirements
 
-- **Build**: Gradle 9.8 (wrapper incluso) richiede un **JDK 17+** per girare.
-- **Esecuzione**: **Java 11+** (il codice è compilato per Java 11).
+- **Build**: Gradle 9.8 (wrapper included) needs a **JDK 17+** to run.
+- **Runtime**: **Java 11+** (the code is compiled for Java 11).
 
 ```powershell
-$env:JAVA_HOME = "$env:USERPROFILE\.jdks\corretto-23.0.2"   # un JDK 17+ qualsiasi
+$env:JAVA_HOME = "$env:USERPROFILE\.jdks\corretto-23.0.2"   # any JDK 17+
 .\gradlew.bat build
 ```
 
-## Avviare la demo
+## Running the demo
 
-Un'app TUI va avviata direttamente in un terminale: `gradlew run` o la console di un IDE non sono un TTY.
+A TUI must be started directly in a terminal: `gradlew run` and IDE consoles are not TTYs.
 
 ```powershell
 .\gradlew.bat :demo:installDist
-.\demo\build\install\ktui-demo\bin\ktui-demo.bat
+.\demo\build\install\billionaire-demo\bin\billionaire-demo.bat
 ```
 
-Su Linux/macOS: `demo/build/install/ktui-demo/bin/ktui-demo`. Per provare la modalità grafica basta
-copiare il fat jar su una macchina con kitty, WezTerm o Ghostty (funziona anche via SSH):
+On Linux/macOS: `demo/build/install/billionaire-demo/bin/billionaire-demo`. To try the graphics mode,
+copy the fat jar to a machine with kitty, WezTerm or Ghostty (it also works over SSH):
 
 ```powershell
 .\gradlew.bat :demo:shadowJar
-java -jar demo\build\libs\ktui-demo-all.jar
+java -jar demo\build\libs\billionaire-demo-all.jar
 ```
 
-Opzioni della demo:
+Demo options:
 
-- `--diagnose`: stampa terminale JLine, capacità rilevate e renderer scelto (utile per capire perché si è
-  in modalità testo).
-- `--snapshot <cartella>`: salva in PNG tutte le pagine con entrambi i renderer, senza terminale.
+- `--diagnose`: prints the JLine terminal, the detected capabilities and the chosen renderer (useful to
+  understand why you end up in text mode).
+- `--snapshot <dir>`: saves every page as PNG with both renderers, without a terminal.
 
-Esempio minimo: `java -cp demo\build\libs\ktui-demo-all.jar dev.ktui.demo.HelloKt`.
+Minimal example: `java -cp demo\build\libs\billionaire-demo-all.jar dev.billionaire.demo.HelloKt`.
 
-Nella demo: Tab / Shift+Tab sposta il focus, Alt+lettera attiva il controllo sottolineato, Alt+1…4 o
-Ctrl+PgUp/PgDn cambiano pagina, F1 aiuto, F2 tema chiaro/scuro, Ctrl+S salva, Esc chiude i dialoghi,
-Ctrl+Q (o Ctrl+C) esce. Tutto è utilizzabile anche col mouse, barra di stato compresa.
+In the demo: Tab / Shift+Tab moves the focus, Alt+letter activates the underlined control, Alt+1…4 or
+Ctrl+PgUp/PgDn switch pages, F1 help, F2 light/dark theme, Ctrl+S save, Esc closes dialogs, Ctrl+Q (or
+Ctrl+C) quits. Everything also works with the mouse, status bar included.
 
-## Configurazione
+## Configuration
 
-| Variabile d'ambiente | Proprietà di sistema | Valori |
+| Environment variable | System property | Values |
 |---|---|---|
-| `KTUI_BACKEND` | `ktui.backend` | `auto` (default), `kitty`, `text` |
-| `KTUI_COLORS` | `ktui.colors` | `truecolor`, `256`, `16`, `none` (default: rilevato da Mordant) |
-| `KTUI_MOUSE` | `ktui.mouse` | `off` per disattivare il mouse |
-| `NO_COLOR` | | disattiva i colori nel fallback |
+| `BILLIONAIRE_BACKEND` | `billionaire.backend` | `auto` (default), `kitty`, `text` |
+| `BILLIONAIRE_COLORS` | `billionaire.colors` | `truecolor`, `256`, `16`, `none` (default: detected by Mordant) |
+| `BILLIONAIRE_MOUSE` | `billionaire.mouse` | `off` disables the mouse |
+| `NO_COLOR` | | disables colors in the text fallback |
 
-## Esempio
+## Example
 
 ```kotlin
-import dev.ktui.*
-import dev.ktui.core.Insets
-import dev.ktui.render.ButtonVariant
-import dev.ktui.widgets.LabelStyle
+import dev.billionaire.*
+import dev.billionaire.core.Insets
+import dev.billionaire.render.ButtonVariant
+import dev.billionaire.widgets.LabelStyle
 
-fun main() = App("Hello ktui").run {
-    shortcut("Ctrl+Q", "Esci") { quit() }
+fun main() = App("Hello Billionaire").run {
+    shortcut("Ctrl+Q", "Quit") { quit() }
     column(spacing = 1, padding = Insets.all(1)) {
-        label("Ciao da Kotlin!", LabelStyle.Title)
-        val name = textField(placeholder = "Come ti chiami?")
+        label("Hello from Kotlin!", LabelStyle.Title)
+        val name = textField(placeholder = "What is your name?")
         row(spacing = 2) {
-            button("&Saluta", ButtonVariant.Primary) { alert("Ciao", "Piacere, ${name.text}!") }
-            button("&Esci") { quit() }
+            button("&Greet", ButtonVariant.Primary) { alert("Hi", "Nice to meet you, ${name.text}!") }
+            button("&Quit") { quit() }
         }
-        textArea("Testo modificabile e scrollabile…") { lineNumbers = true }
+        textArea("Editable, scrollable text…") { lineNumbers = true }
     }
 }
 ```
 
-Note sull'API:
+API notes:
 
-- Il codice dei widget gira sul thread della UI; da altri thread usa `app.post { … }`. Timer:
+- Widget code runs on the UI thread; from other threads use `app.post { … }`. Timers:
   `app.schedule(ms) { … }`, `app.every(ms) { … }`.
-- I builder del DSL sono marcati `@DslMarker`: dentro blocchi annidati, per riferirsi a un contenitore
-  esterno serve un'etichetta, ad esempio `this@dialog.close()`.
-- Widget personalizzati: estendi `Widget` e disegna con il `Painter` (primitive come `fill`, `text`,
-  `textLine`, `image` più elementi semantici come `button`, `panel`, `scrollbar`); il widget funziona
-  così con entrambi i backend.
-- `dev.ktui.testing.Offscreen` renderizza un'interfaccia senza terminale (test, screenshot).
+- DSL builders are marked with `@DslMarker`: inside nested blocks, refer to an outer container with a
+  label, for example `this@dialog.close()`.
+- Custom widgets: extend `Widget` and draw with the `Painter` (primitives such as `fill`, `text`,
+  `textLine`, `image`, plus semantic elements such as `button`, `panel`, `scrollbar`); the widget then
+  works with both backends.
+- `dev.billionaire.testing.Offscreen` renders a UI without a terminal (tests, screenshots).
 
-## Struttura
+## Layout
 
 ```
-ktui/                      libreria
-  core/                    geometria, colori, stile, temi, eventi, KeyStroke, misure del testo
-  input/InputParser        tasti, mouse SGR/SGR-pixel/X10, tastiera kitty, paste, risposte del terminale
-  terminal/                sessione JLine (raw mode, modalità, ripristino) e probe delle capacità
-  render/Painter           API di disegno comune ai due backend
-  render/pixel/            Java2D + protocollo kitty (tile, diff, zlib, chunk)
-  render/text/             buffer di celle + Mordant
-  widgets/                 widget e layout
-  App.kt, Dsl.kt           event loop, focus, dialoghi, DSL
-  testing/Offscreen        rendering senza terminale
-demo/                      applicazione dimostrativa
+billionaire/               the library
+  core/                    geometry, colors, style, themes, events, KeyStroke, text measuring
+  input/InputParser        keys, SGR/SGR-pixel/X10 mouse, kitty keyboard, paste, terminal replies
+  terminal/                JLine session (raw mode, modes, restore) and capability probe
+  render/Painter           drawing API shared by both backends
+  render/pixel/            Java2D + kitty protocol (tiles, diff, zlib, chunks)
+  render/text/             cell buffer + Mordant
+  widgets/                 widgets and layouts
+  App.kt, Dsl.kt           event loop, focus, dialogs, DSL
+  testing/Offscreen        rendering without a terminal
+demo/                      demo application
 ```
 
-## Test
+## Tests
 
-`.\gradlew.bat test` esegue 22 test: parser dell'input (sequenze legacy, kitty, mouse, paste, risposte),
-flusso del protocollo kitty decodificato e confrontato pixel per pixel con il framebuffer, ridisegno
-parziale identico a quello completo su entrambi i backend, layout, editing della TextArea, click e
-mnemonici, modalità dei dialoghi, downsampling dei colori.
+`.\gradlew.bat test` runs 22 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
+the kitty protocol stream decoded and compared pixel by pixel with the frame buffer, partial repaint
+identical to a full repaint on both backends, layout, TextArea editing, clicks and mnemonics, modal
+dialogs, color downsampling.
 
-## Limiti noti
+## Known limitations
 
-- La modalità grafica richiede un terminale che implementi il protocollo kitty (kitty, WezTerm, Ghostty;
-  Konsole solo in parte). Dentro tmux/screen si usa il fallback testuale.
-- Su Windows le console (conhost, Windows Terminal) non supportano il protocollo kitty: lì la libreria usa
-  sempre il fallback e non invia query (a meno di `TERM_PROGRAM=WezTerm` o `KTUI_BACKEND=kitty`).
-- La modalità grafica è stata verificata renderizzando in PNG e decodificando il flusso del protocollo
-  generato, non ancora dentro una finestra kitty reale.
-- Niente emoji a colori nella modalità grafica (limite di Java2D); la `TextArea` non fa a capo automatico.
+- Graphics mode needs a terminal implementing the kitty protocol (kitty, WezTerm, Ghostty; Konsole only
+  partially). Inside tmux/screen the text fallback is used.
+- On Windows, consoles (conhost, Windows Terminal) do not support the kitty protocol: the library always
+  uses the fallback there and sends no queries (unless `TERM_PROGRAM=WezTerm` or
+  `BILLIONAIRE_BACKEND=kitty`).
+- Graphics mode has been verified by rendering to PNG and decoding the generated protocol stream, not yet
+  inside a real kitty window.
+- No color emoji in graphics mode (a Java2D limitation); `TextArea` has no soft wrap.
