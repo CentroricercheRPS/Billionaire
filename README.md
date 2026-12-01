@@ -10,7 +10,7 @@ is drawn with characters using **Mordant + JLine**: application code does not ch
 | ![kitty](docs/screenshots/kitty-0.png) | ![text](docs/screenshots/text-0.png) |
 | ![editor](docs/screenshots/kitty-1.png) | ![image](docs/screenshots/text-3.png) |
 
-More screenshots in [`docs/screenshots`](docs/screenshots) (modal dialog, list, light theme).
+More screenshots in [`docs/screenshots`](docs/screenshots) (modal dialog, list, light theme, file chooser).
 
 ## Features
 
@@ -18,7 +18,8 @@ More screenshots in [`docs/screenshots`](docs/screenshots) (modal dialog, list, 
   scrollable `TextArea` (an editor with mouse and keyboard selection, undo/redo, auto-indent, line numbers,
   mouse wheel, draggable scrollbar), `CheckBox`, `RadioGroup`, `Slider`, `ProgressBar`, `ListView`
   (type-ahead, double click), `TabView`, `ImageView`, clickable `StatusBar`, `Panel`, `Separator`,
-  `Spacer`, modal dialogs (`showDialog`, `alert`, `confirm`).
+  `Spacer`, modal dialogs (`showDialog`, `alert`, `confirm`), a file/folder chooser (`FileChooser`,
+  `PathField`).
 - **Layout**: `Column` / `Row` / `Panel` with `Auto`, `Fixed(n)` or `Fill(weight)` sizes, `padding`,
   `spacing` and alignment; a Kotlin DSL to build the widget tree.
 - **Mouse**: click, double/triple click, drag with capture, wheel, hover. With kitty the pointer position
@@ -129,6 +130,16 @@ API notes:
 - Custom widgets: extend `Widget` and draw with the `Painter` (primitives such as `fill`, `text`,
   `textLine`, `image`, plus semantic elements such as `button`, `panel`, `scrollbar`); the widget then
   works with both backends.
+- File and folder selection:
+  - `pathField(PathMode.File) { extensions = listOf("kt"); onPicked = { … } }` — a text field with a
+    **Browse…** button; Ctrl+O or F4 in the field open the chooser too.
+  - `textField.browse(PathMode.Directory)` adds the same helper to any `TextField`: the chooser starts
+    from the path already typed and writes the choice back.
+  - `app.choosePath(mode, start, extensions, mustExist = false) { path -> … }` opens the dialog directly
+    (`mustExist = false` allows new file names, for "save as").
+  - In the chooser: Enter opens a folder or picks a file, Backspace goes up (above `/` or `C:\` it lists
+    every drive), Tab reaches the name field where a relative, absolute or `~` path can be typed,
+    "Show hidden" includes dotfiles, Esc cancels.
 - `dev.billionaire.testing.Offscreen` renders a UI without a terminal (tests, screenshots).
 
 ## Layout
@@ -179,10 +190,10 @@ Local builds use the version `0.1.0-SNAPSHOT`; `-PreleaseVersion=x.y.z` override
 
 ## Tests
 
-`.\gradlew.bat test` runs 22 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
+`.\gradlew.bat test` runs 26 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
 the kitty protocol stream decoded and compared pixel by pixel with the frame buffer, partial repaint
 identical to a full repaint on both backends, layout, TextArea editing, clicks and mnemonics, modal
-dialogs, color downsampling.
+dialogs, color downsampling, file chooser navigation and filters.
 
 ## Known limitations
 

@@ -14,6 +14,8 @@ import dev.billionaire.image
 import dev.billionaire.label
 import dev.billionaire.listView
 import dev.billionaire.panel
+import dev.billionaire.widgets.choosePath
+import dev.billionaire.pathField
 import dev.billionaire.progressBar
 import dev.billionaire.radioGroup
 import dev.billionaire.render.ButtonVariant
@@ -127,6 +129,10 @@ class Demo(private val app: App, private val animate: Boolean = true) {
                 }
                 label("Password", LabelStyle.Muted)
                 textField(placeholder = "Not stored anywhere") { password = true }
+                label("Document", LabelStyle.Muted)
+                pathField(placeholder = "Path of a file — Browse… or Ctrl+O") {
+                    onPicked = { log("Picked ${it.fileName}") }
+                }
                 row(spacing = 3, padding = Insets(1, 0, 0, 0)) {
                     checkBox("&Notifications", true) { log("Notifications ${if (it) "on" else "off"}") }
                     darkTheme = checkBox("&Dark theme", app.theme.dark) { setTheme(it) }
@@ -389,8 +395,8 @@ class Demo(private val app: App, private val animate: Boolean = true) {
 object Snapshots {
     fun write(dir: File) {
         for (kind in listOf("kitty", "text")) {
-            // pages 0-3: the tabs, 4: a dialog, 5: the light theme
-            for (page in 0..5) {
+            // pages 0-3: the tabs, 4: a dialog, 5: the light theme, 6: the file chooser
+            for (page in 0..6) {
                 val app = App("snapshot", theme = if (page == 5) Theme.light() else Theme.dark())
                 val backend = if (kind == "kitty") {
                     dev.billionaire.testing.Offscreen.kittyBackend(120, 36)
@@ -400,7 +406,7 @@ object Snapshots {
                 app.useBackend(backend)
                 val demo = Demo(app, animate = false)
                 val root = demo.build()
-                demo.tabs.selectedIndex = if (page == 5) 0 else minOf(page, 3)
+                demo.tabs.selectedIndex = if (page >= 5) 0 else minOf(page, 3)
                 dev.billionaire.testing.Offscreen.render(app, backend, root)
                 if (page == 0 || page == 5) {
                     demo.name.requestFocus()
@@ -408,6 +414,7 @@ object Snapshots {
                     app.dispatch(dev.billionaire.core.MouseEvent(dev.billionaire.core.MouseAction.Move, dev.billionaire.core.MouseButton.None, 6.5, 32.5))
                 }
                 if (page == 4) demo.about()
+                if (page == 6) app.choosePath("Choose a file", start = File("demo/build.gradle.kts").toPath()) {}
                 dev.billionaire.testing.Offscreen.render(app, backend)
                 val file = File(dir, "$kind-$page.png")
                 val image = when (backend) {

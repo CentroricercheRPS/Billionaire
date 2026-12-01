@@ -45,6 +45,26 @@ class ListView<T>(
 
     val selectedItem: T? get() = items.getOrNull(selectedIndex)
 
+    /**
+     * Replaces the items, selects [selected] (without calling [onSelect]) and scrolls it into view —
+     * even when the list has not been laid out yet.
+     */
+    fun reset(items: List<T>, selected: Int = 0) {
+        val callback = onSelect
+        onSelect = null
+        try {
+            this.items = items
+            selectedIndex = selected
+        } finally {
+            onSelect = callback
+        }
+        scrollY = 0
+        revealPending = true
+        repaint()
+    }
+
+    private var revealPending = false
+
     var title: String? = null
 
     /** Draw the items with the grid-aligned monospaced font (for column-aligned text). */
@@ -86,6 +106,10 @@ class ListView<T>(
         p.frame(bounds, title, controlState())
         val r = inner
         if (r.isEmpty) return
+        if (revealPending) {
+            revealPending = false
+            ensureVisible()
+        }
         scrollY = scrollY.coerceIn(0, maxScroll())
         val theme = p.theme
         for (row in 0 until r.height) {

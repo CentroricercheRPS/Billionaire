@@ -15,6 +15,8 @@ import dev.billionaire.widgets.Label
 import dev.billionaire.widgets.LabelStyle
 import dev.billionaire.widgets.ListView
 import dev.billionaire.widgets.Panel
+import dev.billionaire.widgets.PathField
+import dev.billionaire.widgets.PathMode
 import dev.billionaire.widgets.ProgressBar
 import dev.billionaire.widgets.RadioGroup
 import dev.billionaire.widgets.Row
@@ -82,6 +84,14 @@ fun Container.button(
 
 fun Container.textField(text: String = "", placeholder: String = "", init: TextField.() -> Unit = {}): TextField =
     add(TextField(text, placeholder).apply(init))
+
+/** A text field for a file or folder path with a "Browse…" button (Ctrl+O / F4 also open the chooser). */
+fun Container.pathField(
+    mode: PathMode = PathMode.File,
+    text: String = "",
+    placeholder: String = "",
+    init: PathField.() -> Unit = {},
+): PathField = add(PathField(mode, text, placeholder).apply(init))
 
 fun Container.textArea(text: String = "", init: TextArea.() -> Unit = {}): TextArea =
     add(TextArea(text).apply(init))
