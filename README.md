@@ -9,8 +9,10 @@ is drawn with characters using **Mordant + JLine**: application code does not ch
 |---|---|
 | ![kitty](docs/screenshots/kitty-0.png) | ![text](docs/screenshots/text-0.png) |
 | ![editor](docs/screenshots/kitty-1.png) | ![image](docs/screenshots/text-3.png) |
+| ![gold](docs/screenshots/kitty-7.png) | ![gold text](docs/screenshots/text-8.png) |
 
-More screenshots in [`docs/screenshots`](docs/screenshots) (modal dialog, list, light theme, file chooser).
+More screenshots in [`docs/screenshots`](docs/screenshots) (modal dialog, list, light theme, file chooser,
+Gold theme with the light in different places).
 
 ## Features
 
@@ -27,7 +29,9 @@ More screenshots in [`docs/screenshots`](docs/screenshots) (modal dialog, list, 
 - **Keyboard**: Tab / Shift+Tab focus traversal, global shortcuts (`app.shortcut("Ctrl+S") { … }`),
   per-widget bindings (`widget.bind("F5") { … }`), Alt+letter mnemonics, the kitty keyboard protocol
   (unambiguous Esc, Ctrl+Shift+…), bracketed paste, copy to the system clipboard through OSC 52.
-- **Themes**: dark and light (`Theme.dark()`, `Theme.light()`), switchable at runtime.
+- **Themes**: Midnight, Daylight and Gold (`Theme.dark()`, `Theme.light()`, `Theme.gold()`), switchable at
+  runtime. Gold has 3D widgets and uses the mouse pointer as a light source that makes widgets cast
+  shadows (see [Themes and lighting](#themes-and-lighting)).
 
 ## How it works
 
@@ -87,8 +91,45 @@ Demo options:
 Minimal example: `java -cp demo\build\libs\billionaire-demo-all.jar dev.billionaire.demo.HelloKt`.
 
 In the demo: Tab / Shift+Tab moves the focus, Alt+letter activates the underlined control, Alt+1…4 or
-Ctrl+PgUp/PgDn switch pages, F1 help, F2 light/dark theme, Ctrl+S save, Esc closes dialogs, Ctrl+Q (or
+Ctrl+PgUp/PgDn switch pages, F1 help, F2 next theme (Midnight, Daylight, Gold), Ctrl+S save, Esc closes dialogs, Ctrl+Q (or
 Ctrl+C) quits. Everything also works with the mouse, status bar included.
+
+## Themes and lighting
+
+A `Theme` holds the palette and fonts, plus two options that change how widgets are drawn:
+
+- `bevel = true`: 3D relief. Buttons, panels, tabs, keycaps, checked boxes and slider knobs are raised;
+  text fields, text areas, lists, sliders and progress tracks are sunken. The side facing the light is lit
+  and the opposite side is shaded.
+- `lighting = Lighting(…)`: a point light hovering above the screen. Elevated widgets (`Widget.elevation`:
+  panels, buttons, dialogs) cast soft shadows away from it, with the projection of a real light: longer
+  and softer the farther they are from it, shorter when it is right above them. Buttons lift when
+  hovered and sink when pressed, so their shadow changes too.
+
+By default the light **follows the mouse pointer**: moving the mouse moves every shadow and every
+highlight. The built-in `Theme.gold()` (black and gold) uses both options; any theme can get them:
+
+```kotlin
+app.theme = Theme.gold()                                   // switch at runtime
+val litDark = Theme.dark().copy(bevel = true, lighting = Lighting())
+val fixedLight = Theme.gold().copy(
+    lighting = Lighting(followPointer = false, position = 0.8 to -0.2),  // fractions of the screen
+)
+```
+
+`Lighting` parameters: `height` (lower light = longer shadows), `strength` (shadow opacity),
+`maxOffset` (longest shadow, in cell heights), `followPointer`, `position` (used when not following the
+pointer, or before the first mouse event) and `updateIntervalMs`.
+
+In text mode the same model is applied with characters: the sides of buttons and boxes facing the light
+are drawn lighter, and shadows are cells darkened on the side away from the light (in whole cells).
+
+Cost: with the kitty backend a moving light changes pixels all over the screen, so every light update
+re-sends many tiles. Updates are therefore limited to one every `updateIntervalMs` (40 ms) and the
+pointer position is rounded to half cells; on slow links use `followPointer = false`.
+
+Custom widgets can take part by overriding `elevation` (and `shadowShape`); panels and the screen
+paint the shadows of the widgets lying on them before painting the widgets themselves.
 
 ## Configuration
 
@@ -190,10 +231,11 @@ Local builds use the version `0.1.0-SNAPSHOT`; `-PreleaseVersion=x.y.z` override
 
 ## Tests
 
-`.\gradlew.bat test` runs 26 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
+`.\gradlew.bat test` runs 31 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
 the kitty protocol stream decoded and compared pixel by pixel with the frame buffer, partial repaint
 identical to a full repaint on both backends, layout, TextArea editing, clicks and mnemonics, modal
-dialogs, color downsampling, file chooser navigation and filters.
+dialogs, color downsampling, file chooser navigation and filters, shadows that move away from the
+pointer (both renderers) and partial repaint with shadows.
 
 ## Known limitations
 

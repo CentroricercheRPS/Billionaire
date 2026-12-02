@@ -15,6 +15,7 @@ import dev.billionaire.render.ButtonVariant
 import dev.billionaire.render.ControlState
 import dev.billionaire.render.FontRole
 import dev.billionaire.render.Painter
+import dev.billionaire.render.ShadowShape
 import dev.billionaire.render.SliderGeometry
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -131,6 +132,16 @@ class Button(
 
     override val focusable: Boolean get() = true
     override val mnemonic: Char? get() = if (mnemonicIndex >= 0) label[mnemonicIndex].lowercaseChar() else null
+
+    /** Buttons lift when hovered and sink when pressed. */
+    override val elevation: Double
+        get() = when {
+            !isEnabledInTree -> 0.08
+            pressed -> 0.05
+            hovered -> 0.55
+            else -> 0.35
+        }
+    override val shadowShape: ShadowShape get() = ShadowShape.Button
 
     override fun measure(maxWidth: Int, maxHeight: Int): Size {
         val w = TextUtil.width(label)

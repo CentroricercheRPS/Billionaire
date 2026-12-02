@@ -19,6 +19,15 @@ enum class FontRole {
 
 enum class ButtonVariant { Default, Primary, Danger }
 
+/** The visible outline of an element casting a shadow (painters know each element's exact geometry). */
+enum class ShadowShape { Box, Button, Panel }
+
+/**
+ * Where the light is for the current frame, in fractional cells (it may lie outside the screen).
+ * [lighting] is null for themes with 3D relief but no cast shadows.
+ */
+data class Light(val x: Double, val y: Double, val lighting: dev.billionaire.core.Lighting?)
+
 /** Interaction state of a control, used by painters to pick colors. */
 data class ControlState(
     val focused: Boolean = false,
@@ -64,6 +73,9 @@ interface Painter {
     val cols: Int
     val rows: Int
 
+    /** The light of this frame (set by the app); null for flat themes. */
+    var light: Light?
+
     /** Restricts drawing to [r] (intersected with the current clip) until the matching [popClip]. */
     fun pushClip(r: Rect)
     fun popClip()
@@ -93,8 +105,14 @@ interface Painter {
     /** Darkens the area (modal backdrop). */
     fun dim(r: Rect, amount: Double)
 
-    /** Drop shadow for a floating rectangle (dialogs). */
+    /** Drop shadow for a floating rectangle (dialogs); follows the light when there is one. */
     fun shadow(r: Rect)
+
+    /**
+     * Shadow cast by an element raised [elevation] cell heights above the surface, away from [light].
+     * Does nothing without a light with [dev.billionaire.core.Lighting].
+     */
+    fun castShadow(r: Rect, elevation: Double, shape: ShadowShape)
 
     /** Draws an image scaled to fit [r], preserving its aspect ratio. */
     fun image(r: Rect, image: BufferedImage)
@@ -123,6 +141,48 @@ interface Painter {
 
     /** Highlight for a selected list row / text selection. */
     fun highlight(r: Rect, color: Color)
+}
+
+/**
+ * Geometry of the light, shared by both painters. Positions are fractional cells; [aspect] is the cell
+ * height / width ratio, so that distances are measured in cell heights in both directions.
+ */
+object LightMath {
+    private const val DEFAULT_UX = -0.45
+    private const val DEFAULT_UY = -0.89
+
+    /**
+     * Offset (columns, rows) of the shadow of an element centered at ([cx], [cy]) and raised [elevation]
+     * above the surface: the projection from a point light at height `lighting.height`.
+     */
+    fun shadowOffset(light: Light, cx: Double, cy: Double, elevation: Double, aspect: Double): Pair<Double, Double> {
+        val lighting = light.lighting ?: return 0.0 to 0.0
+        val dx = (cx - light.x) / aspect
+        val dy = cy - light.y
+        val k = elevation / max(lighting.height - elevation, 0.5)
+        var ox = dx * k
+        var oy = dy * k
+        val len = kotlin.math.hypot(ox, oy)
+        if (len > lighting.maxOffset) {
+            ox *= lighting.maxOffset / len
+            oy *= lighting.maxOffset / len
+        }
+        return ox * aspect to oy
+    }
+
+    /**
+     * Direction towards the light from ([cx], [cy]) as a unit vector in screen space, plus how oblique the
+     * light is (0 = straight above, 1 = grazing), which scales the strength of the 3D shading.
+     */
+    fun towardLight(light: Light?, cx: Double, cy: Double, aspect: Double): Triple<Double, Double, Double> {
+        if (light == null) return Triple(DEFAULT_UX, DEFAULT_UY, 0.7)
+        val height = light.lighting?.height ?: 10.0
+        val dx = (light.x - cx) / aspect
+        val dy = light.y - cy
+        val d = kotlin.math.hypot(dx, dy)
+        if (d < 1e-6) return Triple(DEFAULT_UX, DEFAULT_UY, 0.0)
+        return Triple(dx / d, dy / d, d / kotlin.math.sqrt(d * d + height * height))
+    }
 }
 
 /** Where the text of an input field goes (shared by both painters and the widgets' hit testing). */

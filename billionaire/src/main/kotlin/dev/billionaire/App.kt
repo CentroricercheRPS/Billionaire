@@ -15,6 +15,7 @@ import dev.billionaire.core.TerminalFocusEvent
 import dev.billionaire.core.TerminalReply
 import dev.billionaire.core.Theme
 import dev.billionaire.input.InputParser
+import dev.billionaire.render.Light
 import dev.billionaire.render.RenderBackend
 import dev.billionaire.render.pixel.FontSet
 import dev.billionaire.render.pixel.KittyBackend
@@ -145,6 +146,39 @@ class App(
     private var needsRender = true
     private var fullRender = true
     private var damage: Rect? = null
+    private var pointerX = Double.NaN
+    private var pointerY = Double.NaN
+    private var frameLight: Light? = null
+    private var lightTimer: Timer? = null
+
+    /** The light for a full frame: above the mouse pointer, or at the theme's fixed position. */
+    private fun currentLight(): Light? {
+        val lighting = theme.lighting
+        if (lighting == null && !theme.bevel) return null
+        val pos = lighting?.position ?: (0.25 to -0.3)
+        return if (lighting?.followPointer == true && !pointerX.isNaN()) {
+            Light(pointerX, pointerY, lighting)
+        } else {
+            Light(pos.first * backend.cols, pos.second * backend.rows, lighting)
+        }
+    }
+
+    /** Moves the light with the pointer (quantized to half cells), re-rendering at most every updateIntervalMs. */
+    private fun trackPointer(e: MouseEvent) {
+        val lighting = theme.lighting ?: return
+        if (!lighting.followPointer) return
+        val qx = Math.round(e.x * 2) / 2.0
+        val qy = Math.round(e.y * 2) / 2.0
+        if (qx == pointerX && qy == pointerY) return
+        pointerX = qx
+        pointerY = qy
+        if (lightTimer == null) {
+            lightTimer = schedule(lighting.updateIntervalMs) {
+                lightTimer = null
+                requestRender()
+            }
+        }
+    }
     private var caretOn = true
     private var caretTimer: Timer? = null
     private var session: TerminalSession? = null
@@ -341,7 +375,10 @@ class App(
     fun requestRender(area: Rect) {
         if (area.isEmpty) return
         needsRender = true
-        if (!fullRender) damage = damage?.union(area) ?: area
+        if (fullRender) return
+        // with cast shadows a widget also affects the area around it
+        val r = if (theme.lighting != null) Rect(area.x - SHADOW_MARGIN_X, area.y - SHADOW_MARGIN_Y, area.width + 2 * SHADOW_MARGIN_X, area.height + 2 * SHADOW_MARGIN_Y) else area
+        damage = damage?.union(r) ?: r
     }
 
     fun requestLayout() {
@@ -504,7 +541,10 @@ class App(
         needsRender = false
         fullRender = false
         damage = null
+        // partial frames reuse the light of the last full frame so that shadows stay consistent
+        if (area == null) frameLight = currentLight()
         val p = backend.beginFrame(theme, caretOn, area)
+        p.light = frameLight
         val screen = Rect(0, 0, backend.cols, backend.rows)
         for (layer in layers) {
             val root = layer.root
@@ -514,6 +554,7 @@ class App(
             }
             if (!root.visible || root.bounds.isEmpty) continue
             p.pushClip(root.bounds)
+            if (root !is dev.billionaire.widgets.Panel) root.castShadowsOfDescendants(p)
             root.paint(p)
             p.popClip()
         }
@@ -644,6 +685,7 @@ class App(
     // ------------------------------------------------------------------ mouse
 
     private fun handleMouse(e0: MouseEvent) {
+        trackPointer(e0)
         val root = layers.lastOrNull()?.root ?: return
         var e = e0
         if (e.action == MouseAction.Press) {
@@ -695,5 +737,11 @@ class App(
             it.hovered = true
             it.onHoverChanged(true)
         }
+    }
+
+    private companion object {
+        // how far around a repainted widget its shadow may reach (cells)
+        const val SHADOW_MARGIN_X = 4
+        const val SHADOW_MARGIN_Y = 2
     }
 }

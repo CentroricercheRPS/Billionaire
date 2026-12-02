@@ -10,6 +10,7 @@ import dev.billionaire.core.Rect
 import dev.billionaire.core.Size
 import dev.billionaire.render.ControlState
 import dev.billionaire.render.Painter
+import dev.billionaire.render.ShadowShape
 import kotlin.math.max
 import kotlin.math.min
 
@@ -97,6 +98,15 @@ abstract class Widget {
 
     /** Widgets that show a text caret when focused (enables caret blinking in graphics mode). */
     open val wantsCaret: Boolean get() = false
+
+    /**
+     * Height above the surface, in cell heights. With a lighting theme, elevated widgets cast a shadow
+     * onto the panel (or screen) they sit on. 0 = flat.
+     */
+    open val elevation: Double get() = 0.0
+
+    /** The outline used for this widget's shadow. */
+    open val shadowShape: ShadowShape get() = ShadowShape.Box
 
     val isFocused: Boolean get() = attachedApp?.focusedWidget === this
 
@@ -197,6 +207,23 @@ abstract class Widget {
         if (this.id == id) return this
         for (c in children) c.findById(id)?.let { return it }
         return null
+    }
+
+    /**
+     * Paints the shadows of the elevated widgets lying on this surface, before they are painted
+     * themselves (so shadows are not clipped by intermediate containers). Nested panels are surfaces of
+     * their own: their shadow is cast here, the shadows of their content inside them.
+     */
+    fun castShadowsOfDescendants(p: Painter) {
+        if (p.light?.lighting == null) return
+        fun visit(w: Widget) {
+            for (c in w.children) {
+                if (!c.visible || c.bounds.isEmpty) continue
+                if (c.elevation > 0) p.castShadow(c.bounds, c.elevation, c.shadowShape)
+                if (c !is Panel) visit(c)
+            }
+        }
+        visit(this)
     }
 }
 
@@ -385,8 +412,12 @@ open class Panel(title: String? = null) : Box(vertical = true) {
         padding = Insets(0, 1, 0, 1)
     }
 
+    override val elevation: Double get() = 0.2
+    override val shadowShape: ShadowShape get() = ShadowShape.Panel
+
     override fun paint(p: Painter) {
         p.panel(bounds, title, hasFocusWithin)
+        castShadowsOfDescendants(p)
         paintChildren(p)
     }
 }

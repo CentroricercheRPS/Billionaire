@@ -12,6 +12,9 @@ import dev.billionaire.render.FieldGeometry
 import dev.billionaire.render.FontRole
 import dev.billionaire.render.ImageCache
 import dev.billionaire.render.KeyHintGeometry
+import dev.billionaire.render.Light
+import dev.billionaire.render.LightMath
+import dev.billionaire.render.ShadowShape
 import dev.billionaire.render.Painter
 import dev.billionaire.render.ScrollMetrics
 import dev.billionaire.render.SliderGeometry
@@ -29,6 +32,7 @@ class CellPainter(
     initialClip: Rect? = null,
 ) : Painter {
     override val graphical: Boolean get() = false
+    override var light: Light? = null
     override val cols: Int get() = buf.cols
     override val rows: Int get() = buf.rows
 
@@ -138,7 +142,26 @@ class CellPainter(
         for (y in c.y until c.bottom) for (x in c.x until c.right) buf.shade(x, y, amount)
     }
 
+    /** Shades the cells covered by the element's outline moved away from the light (whole cells). */
+    override fun castShadow(r: Rect, elevation: Double, shape: ShadowShape) {
+        val l = light ?: return
+        val lighting = l.lighting ?: return
+        val outline = if (shape == ShadowShape.Button) {
+            if (r.height >= 3) Rect(r.x, r.y + (r.height - 3) / 2, r.width, 3) else Rect(r.x, r.y + (r.height - 1) / 2, r.width, 1)
+        } else {
+            r
+        }
+        val (ox, oy) = LightMath.shadowOffset(l, outline.x + outline.width / 2.0, outline.y + outline.height / 2.0, elevation, ASPECT)
+        val dx = Math.round(ox).toInt()
+        val dy = Math.round(oy).toInt()
+        if (dx == 0 && dy == 0) return
+        val s = outline.translate(dx, dy).intersect(clip)
+        val amount = (lighting.strength * 0.65).coerceIn(0.0, 1.0)
+        for (y in s.y until s.bottom) for (x in s.x until s.right) if (!outline.contains(x, y)) buf.shade(x, y, amount)
+    }
+
     override fun shadow(r: Rect) {
+        if (light?.lighting != null) return castShadow(r, 1.3, ShadowShape.Panel)
         for (y in r.y + 1..r.bottom) for (x in r.right until r.right + 2) if (clip.contains(x, y)) buf.shade(x, y, 0.6)
         for (x in r.x + 2 until r.right) if (clip.contains(x, r.bottom)) buf.shade(x, r.bottom, 0.6)
     }
@@ -176,24 +199,42 @@ class CellPainter(
 
     // ------------------------------------------------------------------ semantic elements
 
-    private fun border(r: Rect, color: Color, bg: Color? = null, bold: Boolean = false) {
+    private fun border(r: Rect, color: Color, bg: Color? = null, bold: Boolean = false) =
+        border(r, Sides(color, color, color, color), bg, bold)
+
+    /** Colors of the four sides of a box (top, right, bottom, left). */
+    private data class Sides(val top: Color, val right: Color, val bottom: Color, val left: Color)
+
+    /**
+     * Side colors for 3D relief: on a raised box the sides facing the light are lit and the others
+     * shaded; a sunken box is the opposite.
+     */
+    private fun reliefSides(r: Rect, base: Color, raised: Boolean): Sides {
+        val (ux, uy, _) = LightMath.towardLight(light, r.x + r.width / 2.0, r.y + r.height / 2.0, ASPECT)
+        val lit = base.lighten(0.35)
+        val dark = base.darken(0.35)
+        fun side(facing: Boolean) = if (facing == raised) lit else dark
+        return Sides(top = side(uy < -0.2), right = side(ux > 0.2), bottom = side(uy > 0.2), left = side(ux < -0.2))
+    }
+
+    private fun border(r: Rect, s: Sides, bg: Color? = null, bold: Boolean = false) {
         if (r.width < 2 || r.height < 2) return
         val x0 = r.x
         val x1 = r.right - 1
         val y0 = r.y
         val y1 = r.bottom - 1
         val a = if (bold) Style.BOLD else 0
-        put(x0, y0, "╭", color, bg, a)
-        put(x1, y0, "╮", color, bg, a)
-        put(x0, y1, "╰", color, bg, a)
-        put(x1, y1, "╯", color, bg, a)
+        put(x0, y0, "╭", s.top, bg, a)
+        put(x1, y0, "╮", s.top, bg, a)
+        put(x0, y1, "╰", s.bottom, bg, a)
+        put(x1, y1, "╯", s.bottom, bg, a)
         for (x in x0 + 1 until x1) {
-            put(x, y0, "─", color, bg, a)
-            put(x, y1, "─", color, bg, a)
+            put(x, y0, "─", s.top, bg, a)
+            put(x, y1, "─", s.bottom, bg, a)
         }
         for (y in y0 + 1 until y1) {
-            put(x0, y, "│", color, bg, a)
-            put(x1, y, "│", color, bg, a)
+            put(x0, y, "│", s.left, bg, a)
+            put(x1, y, "│", s.right, bg, a)
         }
     }
 
@@ -212,14 +253,16 @@ class CellPainter(
     override fun panel(r: Rect, title: String?, focused: Boolean) {
         if (r.width < 2 || r.height < 2) return
         fill(r.inset(1), theme.surface)
-        border(r, if (focused) theme.accent else theme.border)
+        if (theme.bevel && !focused) border(r, reliefSides(r, theme.border, raised = true))
+        else border(r, if (focused) theme.accent else theme.border)
         if (!title.isNullOrEmpty()) borderTitle(r, title, Style(fg = if (focused) theme.accent else theme.text, bold = true))
     }
 
     override fun frame(r: Rect, title: String?, state: ControlState) {
         if (r.width < 2 || r.height < 2) return
         fill(r.inset(1), theme.surfaceAlt)
-        border(r, stateColor(state))
+        if (theme.bevel && !state.focused && !state.hovered) border(r, reliefSides(r, theme.border, raised = false))
+        else border(r, stateColor(state))
         if (!title.isNullOrEmpty()) {
             borderTitle(r, title, Style(fg = if (state.focused) theme.accent else theme.textMuted, bold = true))
         }
@@ -245,17 +288,20 @@ class CellPainter(
             val top = r.y + (r.height - 3) / 2
             val x0 = r.x
             val x1 = r.right - 1
-            put(x0, top, "▗", ring, null)
-            put(x1, top, "▖", ring, null)
-            put(x0, top + 2, "▝", ring, null)
-            put(x1, top + 2, "▘", ring, null)
+            // with 3D relief the ring sides facing the light are lit (shaded when the button is pressed)
+            val s = if (theme.bevel && !state.focused) reliefSides(Rect(x0, top, r.width, 3), body, raised = !state.pressed)
+            else Sides(ring, ring, ring, ring)
+            put(x0, top, "▗", s.top, null)
+            put(x1, top, "▖", s.top, null)
+            put(x0, top + 2, "▝", s.bottom, null)
+            put(x1, top + 2, "▘", s.bottom, null)
             for (x in x0 + 1 until x1) {
-                put(x, top, "▄", ring, null)
-                put(x, top + 2, "▀", ring, null)
+                put(x, top, "▄", s.top, null)
+                put(x, top + 2, "▀", s.bottom, null)
                 put(x, top + 1, " ", textColor, body)
             }
-            put(x0, top + 1, "▐", ring, null)
-            put(x1, top + 1, "▌", ring, null)
+            put(x0, top + 1, "▐", s.left, null)
+            put(x1, top + 1, "▌", s.right, null)
             textLine(Rect(x0 + 1, top + 1, r.width - 2, 1), label, labelStyle, Align.Center, FontRole.Ui, mnemonicIndex)
         } else {
             if (state.focused) body = if (variant == ButtonVariant.Default) theme.accent else body.lighten(0.25)
@@ -270,7 +316,8 @@ class CellPainter(
         val bg = if (state.enabled) theme.surfaceAlt else theme.surface
         if (r.height >= 3) {
             fill(r.inset(1), bg)
-            border(r, stateColor(state))
+            if (theme.bevel && !state.focused && !state.hovered) border(r, reliefSides(r, theme.border, raised = false))
+            else border(r, stateColor(state))
         } else {
             val row = Rect(r.x, r.y, r.width, 1)
             fill(row, if (state.focused) bg.mix(theme.accent, 0.12) else bg)
@@ -385,6 +432,9 @@ class CellPainter(
     }
 
     private companion object {
+        // terminal cells are about twice as tall as they are wide
+        const val ASPECT = 2.0
+
         /** Lower blocks indexed by eighths filled from the bottom. */
         val LOWER = arrayOf(" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█")
 

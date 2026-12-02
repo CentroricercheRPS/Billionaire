@@ -1,9 +1,32 @@
 package dev.billionaire.core
 
 /**
+ * A point light hovering above the screen. Elevated widgets (buttons, panels, dialogs) cast shadows away
+ * from it — longer and softer the farther they are — and 3D shading is oriented towards it.
+ *
+ * Distances are in cell heights. With [followPointer] the light sits above the mouse pointer; otherwise
+ * (and before the first mouse event) it is at [position], given as fractions of the screen size.
+ */
+data class Lighting(
+    /** Height of the light above the screen: lower means longer shadows. */
+    val height: Double = 10.0,
+    /** Opacity of the darkest part of a shadow, 0..1. */
+    val strength: Double = 0.42,
+    /** Longest shadow offset. */
+    val maxOffset: Double = 1.1,
+    val followPointer: Boolean = true,
+    val position: Pair<Double, Double> = 0.25 to -0.3,
+    /** Minimum time between two re-renders caused by the light moving (limits terminal traffic). */
+    val updateIntervalMs: Long = 40,
+)
+
+/**
  * Colors and fonts shared by both renderers. The kitty (graphics) renderer uses the full palette with
  * gradients and anti-aliased fonts; the text renderer maps the same colors through Mordant, which
  * downsamples them to what the terminal supports (truecolor, 256 or 16 colors).
+ *
+ * [bevel] draws widgets with 3D relief (raised buttons and panels, sunken fields) and [lighting] adds a
+ * light source with dynamic cast shadows; both are honored by both renderers.
  */
 data class Theme(
     val name: String,
@@ -33,8 +56,43 @@ data class Theme(
     val uiFonts: List<String> = DEFAULT_UI_FONTS,
     /** Preferred monospaced font families for the graphics renderer (first available wins). */
     val monoFonts: List<String> = DEFAULT_MONO_FONTS,
+    /** 3D relief: raised buttons/panels and sunken fields, lit from the light source. */
+    val bevel: Boolean = false,
+    /** A light source casting dynamic shadows; null keeps the flat look. */
+    val lighting: Lighting? = null,
 ) {
     companion object {
+        /** Every built-in theme, e.g. to let the user pick one. */
+        fun builtIns(): List<Theme> = listOf(dark(), light(), gold())
+
+        /** Black and gold, with 3D widgets lit by a light that follows the mouse pointer. */
+        fun gold() = Theme(
+            name = "Gold",
+            dark = true,
+            background = Color.hex("#120e07"),
+            surface = Color.hex("#231a0d"),
+            surfaceAlt = Color.hex("#2d2212"),
+            border = Color.hex("#6e5526"),
+            text = Color.hex("#f7e8c4"),
+            textMuted = Color.hex("#b49d6c"),
+            accent = Color.hex("#e7b52c"),
+            onAccent = Color.hex("#231703"),
+            button = Color.hex("#7c5d1f"),
+            buttonHover = Color.hex("#93702a"),
+            buttonPressed = Color.hex("#5e4515"),
+            selection = Color.hex("#6e5420"),
+            selectionInactive = Color.hex("#4a391a"),
+            hover = Color.hex("#3a2d17"),
+            success = Color.hex("#a9d36a"),
+            warning = Color.hex("#f29d38"),
+            error = Color.hex("#d9534a"),
+            scrollTrack = Color.hex("#2a2013"),
+            scrollThumb = Color.hex("#8a6a2c"),
+            scrollThumbHover = Color.hex("#b78f3e"),
+            bevel = true,
+            lighting = Lighting(),
+        )
+
         val DEFAULT_UI_FONTS = listOf(
             "Inter", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Cantarell", "Ubuntu",
             "Noto Sans", "DejaVu Sans", "Liberation Sans", "Arial",

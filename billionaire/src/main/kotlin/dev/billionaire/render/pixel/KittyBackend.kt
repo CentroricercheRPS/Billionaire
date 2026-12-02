@@ -151,7 +151,9 @@ class KittyBackend(
     private fun changed(a: IntArray, b: IntArray, stride: Int, x0: Int, y0: Int, w: Int, h: Int): Boolean {
         for (y in y0 until y0 + h) {
             val off = y * stride + x0
-            if (!Arrays.equals(a, off, off + w, b, off, off + w)) return true
+            if (Arrays.equals(a, off, off + w, b, off, off + w)) continue
+            // Java2D leaves the unused top byte of TYPE_INT_RGB pixels in varying states: only RGB matters
+            for (i in off until off + w) if ((a[i] xor b[i]) and 0xFFFFFF != 0) return true
         }
         return false
     }

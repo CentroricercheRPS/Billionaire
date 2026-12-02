@@ -29,8 +29,8 @@ import dev.billionaire.tab
 import dev.billionaire.tabs
 import dev.billionaire.textArea
 import dev.billionaire.textField
-import dev.billionaire.widgets.CheckBox
 import dev.billionaire.widgets.Container
+import dev.billionaire.widgets.RadioGroup
 import dev.billionaire.widgets.Dim
 import dev.billionaire.widgets.Label
 import dev.billionaire.widgets.LabelStyle
@@ -73,7 +73,8 @@ class Demo(private val app: App, private val animate: Boolean = true) {
     lateinit var status: StatusBar
     lateinit var name: TextField
     lateinit var progress: ProgressBar
-    private lateinit var darkTheme: CheckBox
+    private lateinit var themePicker: RadioGroup
+    private val themes = Theme.builtIns()
     private lateinit var volume: Label
     private val clock = DateTimeFormatter.ofPattern("HH:mm:ss")
 
@@ -135,7 +136,12 @@ class Demo(private val app: App, private val animate: Boolean = true) {
                 }
                 row(spacing = 3, padding = Insets(1, 0, 0, 0)) {
                     checkBox("&Notifications", true) { log("Notifications ${if (it) "on" else "off"}") }
-                    darkTheme = checkBox("&Dark theme", app.theme.dark) { setTheme(it) }
+                }
+                row(spacing = 2, padding = Insets(1, 0, 0, 0)) {
+                    label("Theme", LabelStyle.Muted) { width = 9.cells }
+                    themePicker = radioGroup(themes.map { it.name }, themes.indexOfFirst { it.name == app.theme.name }.coerceAtLeast(0)) {
+                        setTheme(themes[it])
+                    }.apply { horizontal = true }
                 }
                 row(spacing = 2, padding = Insets(1, 0, 0, 0)) {
                     label("Volume", LabelStyle.Muted) { width = 9.cells }
@@ -247,13 +253,14 @@ class Demo(private val app: App, private val animate: Boolean = true) {
         log("Form reset")
     }
 
-    private fun setTheme(dark: Boolean) {
-        app.theme = if (dark) Theme.dark() else Theme.light()
-        log("Theme: ${app.theme.name}")
+    private fun setTheme(theme: Theme) {
+        app.theme = theme
+        log("Theme: ${theme.name}")
     }
 
+    /** F2: next built-in theme (through the picker, so it stays in sync). */
     private fun toggleTheme() {
-        darkTheme.checked = !app.theme.dark // triggers setTheme through the check box
+        themePicker.selected = (themePicker.selected + 1) % themes.size
     }
 
     private fun askQuit() = app.confirm("Quit", "Do you really want to leave the demo?", yes = "Quit", no = "Stay") {
@@ -290,7 +297,7 @@ class Demo(private val app: App, private val animate: Boolean = true) {
         Tab / Shift+Tab   move the focus
         Alt+letter        activate the underlined control
         Alt+1..4          switch page (or click the tabs)
-        F2                light / dark theme
+        F2                next theme (Midnight, Daylight, Gold)
         Ctrl+Q            quit
         Esc               close a dialog
         Mouse             click, drag, wheel, scrollbars
@@ -395,9 +402,15 @@ class Demo(private val app: App, private val animate: Boolean = true) {
 object Snapshots {
     fun write(dir: File) {
         for (kind in listOf("kitty", "text")) {
-            // pages 0-3: the tabs, 4: a dialog, 5: the light theme, 6: the file chooser
-            for (page in 0..6) {
-                val app = App("snapshot", theme = if (page == 5) Theme.light() else Theme.dark())
+            // pages 0-3: the tabs, 4: a dialog, 5: the light theme, 6: the file chooser,
+            // 7-9: the Gold theme with the light (mouse pointer) top right, bottom left, and over a dialog
+            for (page in 0..9) {
+                val theme = when (page) {
+                    5 -> Theme.light()
+                    in 7..9 -> Theme.gold()
+                    else -> Theme.dark()
+                }
+                val app = App("snapshot", theme = theme)
                 val backend = if (kind == "kitty") {
                     dev.billionaire.testing.Offscreen.kittyBackend(120, 36)
                 } else {
@@ -408,12 +421,19 @@ object Snapshots {
                 val root = demo.build()
                 demo.tabs.selectedIndex = if (page >= 5) 0 else minOf(page, 3)
                 dev.billionaire.testing.Offscreen.render(app, backend, root)
-                if (page == 0 || page == 5) {
+                if (page == 0 || page == 5 || page in 7..9) {
                     demo.name.requestFocus()
                     "Ada".forEach { app.dispatch(dev.billionaire.core.KeyEvent(dev.billionaire.core.Key.Character, it.code)) }
-                    app.dispatch(dev.billionaire.core.MouseEvent(dev.billionaire.core.MouseAction.Move, dev.billionaire.core.MouseButton.None, 6.5, 32.5))
+                    // the pointer is also the light source of the Gold theme
+                    val (px, py) = when (page) {
+                        7 -> 104.5 to 2.5
+                        8 -> 3.5 to 33.0
+                        9 -> 30.5 to 6.5
+                        else -> 6.5 to 32.5
+                    }
+                    app.dispatch(dev.billionaire.core.MouseEvent(dev.billionaire.core.MouseAction.Move, dev.billionaire.core.MouseButton.None, px, py))
                 }
-                if (page == 4) demo.about()
+                if (page == 4 || page == 9) demo.about()
                 if (page == 6) app.choosePath("Choose a file", start = File("demo/build.gradle.kts").toPath()) {}
                 dev.billionaire.testing.Offscreen.render(app, backend)
                 val file = File(dir, "$kind-$page.png")
