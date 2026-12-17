@@ -424,6 +424,16 @@ class CellPainter(
 
     override fun bar(r: Rect) = fill(r, theme.surface)
 
+    override fun chevron(r: Rect, down: Boolean, state: ControlState) {
+        if (r.isEmpty) return
+        val color = when {
+            !state.enabled -> theme.textMuted
+            state.focused || state.hovered -> theme.accent
+            else -> theme.textMuted
+        }
+        put(r.x + (r.width - 1) / 2, r.y + (r.height - 1) / 2, if (down) "▼" else "▲", color, null)
+    }
+
     override fun keyHint(r: Rect, key: String, label: String, state: ControlState) {
         val capBg = if (state.hovered) theme.accent else theme.button
         val capFg = if (state.hovered) theme.onAccent else theme.text

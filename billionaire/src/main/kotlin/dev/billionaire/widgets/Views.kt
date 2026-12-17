@@ -72,6 +72,9 @@ class ListView<T>(
     var onSelect: ((Int, T) -> Unit)? = null
     var onActivate: ((Int, T) -> Unit)? = null
 
+    /** When true a single click (press and release on the same item) activates it, as in popup lists. */
+    var activateOnClick: Boolean = false
+
     private var scrollY = 0
     private var hoverIndex = -1
     private var draggingThumb = false
@@ -207,8 +210,13 @@ class ListView<T>(
                 if (i >= 0) selectedIndex = i
             }
             MouseAction.Release -> {
+                val wasDraggingThumb = draggingThumb
                 draggingThumb = false
                 repaint()
+                if (activateOnClick && !wasDraggingThumb && inner.contains(e.x, e.y)) {
+                    val i = indexAt(e.y)
+                    if (i >= 0 && i == selectedIndex) onActivate?.invoke(i, items[i])
+                }
             }
             else -> return false
         }

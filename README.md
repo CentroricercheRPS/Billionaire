@@ -20,8 +20,8 @@ Gold theme with the light in different places).
   scrollable `TextArea` (an editor with mouse and keyboard selection, undo/redo, auto-indent, line numbers,
   mouse wheel, draggable scrollbar), `CheckBox`, `RadioGroup`, `Slider`, `ProgressBar`, `ListView`
   (type-ahead, double click), `TabView`, `ImageView`, clickable `StatusBar`, `Panel`, `Separator`,
-  `Spacer`, modal dialogs (`showDialog`, `alert`, `confirm`), a file/folder chooser (`FileChooser`,
-  `PathField`).
+  `Spacer`, `Dropdown`, modal dialogs (`showDialog`, `alert`, `confirm`), popups (`showPopup`), a
+  file/folder chooser (`FileChooser`, `PathField`).
 - **Layout**: `Column` / `Row` / `Panel` with `Auto`, `Fixed(n)` or `Fill(weight)` sizes, `padding`,
   `spacing` and alignment; a Kotlin DSL to build the widget tree.
 - **Mouse**: click, double/triple click, drag with capture, wheel, hover. With kitty the pointer position
@@ -171,6 +171,10 @@ API notes:
 - Custom widgets: extend `Widget` and draw with the `Painter` (primitives such as `fill`, `text`,
   `textLine`, `image`, plus semantic elements such as `button`, `panel`, `scrollbar`); the widget then
   works with both backends.
+- Dropdowns: `dropdown(listOf("Low", "High")) { index, item -> … }` (set `compact = true` for a one-row
+  field). Enter, Space, Alt+Down or F4 open the list; Up/Down and type-ahead also work while it is closed;
+  the list opens below the field, or above it when there is no room. Any widget can be shown the same
+  way with `app.showPopup(widget, rect)`: popups close with Esc, Tab or a click outside them.
 - File and folder selection:
   - `pathField(PathMode.File) { extensions = listOf("kt"); onPicked = { … } }` — a text field with a
     **Browse…** button; Ctrl+O or F4 in the field open the chooser too.
@@ -231,11 +235,11 @@ Local builds use the version `0.1.0-SNAPSHOT`; `-PreleaseVersion=x.y.z` override
 
 ## Tests
 
-`.\gradlew.bat test` runs 31 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
+`.\gradlew.bat test` runs 37 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
 the kitty protocol stream decoded and compared pixel by pixel with the frame buffer, partial repaint
 identical to a full repaint on both backends, layout, TextArea editing, clicks and mnemonics, modal
 dialogs, color downsampling, file chooser navigation and filters, shadows that move away from the
-pointer (both renderers) and partial repaint with shadows.
+pointer (both renderers), partial repaint with shadows, dropdown keyboard/mouse use and popup placement.
 
 ## Known limitations
 

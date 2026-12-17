@@ -10,6 +10,7 @@ import dev.billionaire.widgets.Column
 import dev.billionaire.widgets.Container
 import dev.billionaire.widgets.Dialog
 import dev.billionaire.widgets.Dim
+import dev.billionaire.widgets.Dropdown
 import dev.billionaire.widgets.ImageView
 import dev.billionaire.widgets.Label
 import dev.billionaire.widgets.LabelStyle
@@ -84,6 +85,14 @@ fun Container.button(
 
 fun Container.textField(text: String = "", placeholder: String = "", init: TextField.() -> Unit = {}): TextField =
     add(TextField(text, placeholder).apply(init))
+
+/** A dropdown (combo box) listing [items]; [onChange] gets the index and item picked. */
+fun <T> Container.dropdown(
+    items: List<T>,
+    selected: Int = if (items.isEmpty()) -1 else 0,
+    render: (T) -> String = { it.toString() },
+    onChange: (Int, T) -> Unit = { _, _ -> },
+): Dropdown<T> = add(Dropdown(items, selected, render, onChange))
 
 /** A text field for a file or folder path with a "Browse…" button (Ctrl+O / F4 also open the chooser). */
 fun Container.pathField(

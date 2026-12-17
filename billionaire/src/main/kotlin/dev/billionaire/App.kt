@@ -131,8 +131,15 @@ class App(
 
     class Shortcut internal constructor(val stroke: KeyStroke, val description: String?, val action: () -> Unit)
 
-    private class Layer(val root: Widget, val modal: Boolean) {
+    /** [anchor] != null marks a popup: placed at that rectangle, not modal, closed by clicking outside it. */
+    private class Layer(
+        val root: Widget,
+        val modal: Boolean,
+        val anchor: Rect? = null,
+        val onClose: (() -> Unit)? = null,
+    ) {
         var savedFocus: Widget? = null
+        val isPopup: Boolean get() = anchor != null
     }
 
     private val queue = LinkedBlockingQueue<Any>()
@@ -470,6 +477,7 @@ class App(
     }
 
     private fun resize(cols: Int, rows: Int) {
+        closePopups() // their anchors refer to the old layout
         backend.resize(cols, rows)
         backend.invalidate()
         if (backend.graphical && !capabilities.inBandResize) writeRaw("\u001b[16t") // the font size may have changed
@@ -497,10 +505,41 @@ class App(
     }
 
     fun closeDialog(dialog: Dialog) {
-        val idx = layers.indexOfFirst { it.root === dialog }
-        if (idx <= 0) return
+        if (closeLayer(dialog)) dialog.onClose?.invoke()
+    }
+
+    /**
+     * Shows [content] floating over the UI at [anchor] (in cells, clamped to the screen), e.g. the list of a
+     * dropdown. A popup is not modal for the screen but takes the keyboard focus; it closes with Esc, Tab, a
+     * click outside it, a resize, or [closePopup]. [onClose] runs after it closed, whatever the reason.
+     */
+    fun showPopup(content: Widget, anchor: Rect, onClose: (() -> Unit)? = null) {
+        val layer = Layer(content, modal = false, anchor = anchor, onClose = onClose)
+        layer.savedFocus = focusedWidget
+        content.appRef = this
+        layers += layer
+        capture = null
+        doLayout()
+        focus(firstFocusable(content))
+    }
+
+    fun closePopup(content: Widget) {
+        val layer = layers.firstOrNull { it.root === content && it.isPopup } ?: return
+        if (closeLayer(content)) layer.onClose?.invoke()
+    }
+
+    private fun closePopups() {
+        layers.filter { it.isPopup }.asReversed().forEach { closePopup(it.root) }
+    }
+
+    /** True while a popup (e.g. an open dropdown) is shown. */
+    val popupOpen: Boolean get() = layers.lastOrNull()?.isPopup == true
+
+    private fun closeLayer(root: Widget): Boolean {
+        val idx = layers.indexOfFirst { it.root === root }
+        if (idx <= 0) return false
         val layer = layers.removeAt(idx)
-        dialog.appRef = null
+        root.appRef = null
         capture = null
         hovered?.hovered = false
         hovered = null
@@ -510,7 +549,7 @@ class App(
         requestLayout()
         val restore = layer.savedFocus?.takeIf { isAttached(it) && it.canFocus }
         focus(restore ?: layers.lastOrNull()?.root?.let { firstFocusable(it) })
-        dialog.onClose?.invoke()
+        return true
     }
 
     val dialogOpen: Boolean get() = layers.size > 1
@@ -519,8 +558,13 @@ class App(
         needsLayout = false
         val screen = Rect(0, 0, backend.cols, backend.rows)
         for ((i, layer) in layers.withIndex()) {
+            val anchor = layer.anchor
             if (i == 0) {
                 layer.root.layout(screen)
+            } else if (anchor != null) {
+                val w = min(anchor.width, screen.width)
+                val h = min(anchor.height, screen.height)
+                layer.root.layout(Rect(anchor.x.coerceIn(0, screen.width - w), anchor.y.coerceIn(0, screen.height - h), w, h))
             } else {
                 val pref = layer.root.preferredSize(max(1, screen.width - 4), max(1, screen.height - 2))
                 val w = min(pref.width, screen.width - 2)
@@ -550,6 +594,8 @@ class App(
             val root = layer.root
             if (layer.modal) {
                 p.dim(screen, 0.45)
+                p.shadow(root.bounds)
+            } else if (layer.isPopup) {
                 p.shadow(root.bounds)
             }
             if (!root.visible || root.bounds.isEmpty) continue
@@ -654,6 +700,12 @@ class App(
 
     private fun handleKey(e: KeyEvent) {
         resetCaret()
+        val top = layers.lastOrNull()
+        if (top != null && top.isPopup) {
+            if (e.key == Key.Escape) return closePopup(top.root)
+            // Tab leaves the popup; focus then moves on from the widget that opened it
+            if (e.key == Key.Tab) closePopup(top.root)
+        }
         var w = focusedWidget ?: layers.lastOrNull()?.root
         while (w != null) {
             if (w.onKey(e) || w.runBinding(e)) return
@@ -686,7 +738,13 @@ class App(
 
     private fun handleMouse(e0: MouseEvent) {
         trackPointer(e0)
-        val root = layers.lastOrNull()?.root ?: return
+        val top = layers.lastOrNull() ?: return
+        // a click outside a popup closes it (and is not passed on, like in most toolkits)
+        if (top.isPopup && e0.action == MouseAction.Press && !top.root.bounds.contains(e0.x, e0.y)) {
+            closePopup(top.root)
+            return
+        }
+        val root = top.root
         var e = e0
         if (e.action == MouseAction.Press) {
             val t = now()

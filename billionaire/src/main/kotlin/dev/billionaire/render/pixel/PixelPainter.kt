@@ -742,6 +742,34 @@ class PixelPainter(
         g.fillRect(pr.x, pr.y, pr.width, 1)
     }
 
+    override fun chevron(r: Rect, down: Boolean, state: ControlState) {
+        val pr = pxRect(r)
+        val w = min(pr.width * 0.75, cw * 0.9)
+        val h = w * 0.5
+        val cx = pr.centerX
+        val cy = pr.centerY
+        val path = Path2D.Double()
+        if (down) {
+            path.moveTo(cx - w / 2, cy - h / 2)
+            path.lineTo(cx, cy + h / 2)
+            path.lineTo(cx + w / 2, cy - h / 2)
+        } else {
+            path.moveTo(cx - w / 2, cy + h / 2)
+            path.lineTo(cx, cy - h / 2)
+            path.lineTo(cx + w / 2, cy + h / 2)
+        }
+        g.color = awt(
+            when {
+                !state.enabled -> theme.textMuted
+                state.focused || state.hovered -> theme.accent
+                else -> theme.textMuted.mix(theme.text, 0.4)
+            },
+        )
+        g.stroke = BasicStroke(max(1.5f, ch / 11f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        g.draw(path)
+        g.stroke = BasicStroke(1f)
+    }
+
     override fun keyHint(r: Rect, key: String, label: String, state: ControlState) {
         val kr = pxRect(KeyHintGeometry.keyRect(r, key))
         val cap = round(kr.x + 1.0, kr.y + 2.5, kr.width - 2.0, kr.height - 5.0, 4.0)

@@ -137,6 +137,9 @@ interface Painter {
     fun slider(r: Rect, fraction: Double, state: ControlState)
     fun tab(r: Rect, title: String, selected: Boolean, state: ControlState)
     fun bar(r: Rect)
+
+    /** A small arrow (e.g. a dropdown's) centered in [r]: pointing down, or up when [down] is false. */
+    fun chevron(r: Rect, down: Boolean, state: ControlState)
     fun keyHint(r: Rect, key: String, label: String, state: ControlState)
 
     /** Highlight for a selected list row / text selection. */

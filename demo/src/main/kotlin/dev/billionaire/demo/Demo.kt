@@ -14,6 +14,7 @@ import dev.billionaire.image
 import dev.billionaire.label
 import dev.billionaire.listView
 import dev.billionaire.panel
+import dev.billionaire.dropdown
 import dev.billionaire.widgets.choosePath
 import dev.billionaire.pathField
 import dev.billionaire.progressBar
@@ -32,6 +33,7 @@ import dev.billionaire.textField
 import dev.billionaire.widgets.Container
 import dev.billionaire.widgets.RadioGroup
 import dev.billionaire.widgets.Dim
+import dev.billionaire.widgets.Dropdown
 import dev.billionaire.widgets.Label
 import dev.billionaire.widgets.LabelStyle
 import dev.billionaire.widgets.ProgressBar
@@ -73,6 +75,7 @@ class Demo(private val app: App, private val animate: Boolean = true) {
     lateinit var status: StatusBar
     lateinit var name: TextField
     lateinit var progress: ProgressBar
+    lateinit var language: Dropdown<String>
     private lateinit var themePicker: RadioGroup
     private val themes = Theme.builtIns()
     private lateinit var volume: Label
@@ -155,6 +158,10 @@ class Demo(private val app: App, private val animate: Boolean = true) {
                     label("Quality", LabelStyle.Muted) { width = 9.cells }
                     radioGroup(listOf("Low", "Medium", "High"), 1) { log("Quality: ${listOf("Low", "Medium", "High")[it]}") }
                         .apply { horizontal = true }
+                }
+                row(spacing = 2) {
+                    label("Language", LabelStyle.Muted) { width = 9.cells }
+                    language = dropdown(LANGUAGES) { _, lang -> log("Language: $lang") }.apply { compact = true }
                 }
                 row(spacing = 2) {
                     label("Download", LabelStyle.Muted) { width = 9.cells }
@@ -324,6 +331,11 @@ class Demo(private val app: App, private val animate: Boolean = true) {
         "${e.name} (${e.symbol})\n\nAtomic number: ${e.number}\nAtomic mass: ${e.mass}\nCategory: ${e.category}"
 
     companion object {
+        val LANGUAGES = listOf(
+            "English", "Italiano", "Deutsch", "Français", "Español", "Português",
+            "Nederlands", "Polski", "Svenska", "Čeština", "Ελληνικά", "日本語",
+        )
+
         val ELEMENTS = listOf(
             Element(1, "H", "Hydrogen", 1.008, "nonmetal"),
             Element(2, "He", "Helium", 4.0026, "noble gas"),
@@ -403,8 +415,9 @@ object Snapshots {
     fun write(dir: File) {
         for (kind in listOf("kitty", "text")) {
             // pages 0-3: the tabs, 4: a dialog, 5: the light theme, 6: the file chooser,
-            // 7-9: the Gold theme with the light (mouse pointer) top right, bottom left, and over a dialog
-            for (page in 0..9) {
+            // 7-9: the Gold theme with the light (mouse pointer) top right, bottom left, and over a dialog,
+            // 10: an open dropdown
+            for (page in 0..10) {
                 val theme = when (page) {
                     5 -> Theme.light()
                     in 7..9 -> Theme.gold()
@@ -435,6 +448,7 @@ object Snapshots {
                 }
                 if (page == 4 || page == 9) demo.about()
                 if (page == 6) app.choosePath("Choose a file", start = File("demo/build.gradle.kts").toPath()) {}
+                if (page == 10) demo.language.open()
                 dev.billionaire.testing.Offscreen.render(app, backend)
                 val file = File(dir, "$kind-$page.png")
                 val image = when (backend) {
