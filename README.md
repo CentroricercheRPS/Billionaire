@@ -164,6 +164,9 @@ fun main() = App("Hello Billionaire").run {
 
 API notes:
 
+- `App("My app")` / `app.title = "…"` set the terminal window (or tab) title, also while the app runs;
+  on exit the previous title is restored where the terminal keeps a title stack (kitty, WezTerm, xterm,
+  VTE…).
 - Widget code runs on the UI thread; from other threads use `app.post { … }`. Timers:
   `app.schedule(ms) { … }`, `app.every(ms) { … }`.
 - DSL builders are marked with `@DslMarker`: inside nested blocks, refer to an outer container with a
@@ -235,11 +238,11 @@ Local builds use the version `0.1.0-SNAPSHOT`; `-PreleaseVersion=x.y.z` override
 
 ## Tests
 
-`.\gradlew.bat test` runs 37 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
+`.\gradlew.bat test` runs 40 tests: input parser (legacy and kitty sequences, mouse, paste, replies),
 the kitty protocol stream decoded and compared pixel by pixel with the frame buffer, partial repaint
 identical to a full repaint on both backends, layout, TextArea editing, clicks and mnemonics, modal
 dialogs, color downsampling, file chooser navigation and filters, shadows that move away from the
-pointer (both renderers), partial repaint with shadows, dropdown keyboard/mouse use and popup placement.
+pointer (both renderers), partial repaint with shadows, dropdown keyboard/mouse use, popup placement and terminal title sanitizing.
 
 ## Known limitations
 

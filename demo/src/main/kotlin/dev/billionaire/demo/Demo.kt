@@ -93,7 +93,11 @@ class Demo(private val app: App, private val animate: Boolean = true) {
                 editorTab()
                 listTab()
                 imageTab()
-                onChange = { log("Tab: ${listOf("Controls", "Editor", "List", "Image")[it]}") }
+                onChange = {
+                    val page = listOf("Controls", "Editor", "List", "Image")[it]
+                    app.title = "Billionaire demo — $page" // shown in the terminal window / tab title
+                    log("Tab: $page")
+                }
             }
             status = statusBar {
                 item("^Q", "Quit") { app.quit() }

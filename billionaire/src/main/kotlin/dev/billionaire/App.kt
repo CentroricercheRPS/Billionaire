@@ -23,6 +23,7 @@ import dev.billionaire.render.text.TextBackend
 import dev.billionaire.terminal.Capabilities
 import dev.billionaire.terminal.CapabilityProbe
 import dev.billionaire.terminal.TerminalSession
+import dev.billionaire.terminal.TerminalTitle
 import dev.billionaire.widgets.Dialog
 import dev.billionaire.widgets.MnemonicTarget
 import dev.billionaire.widgets.Widget
@@ -98,10 +99,22 @@ class Clipboard internal constructor(private val app: App) {
  * All widget code runs on the UI thread; use [post] to get back on it from other threads.
  */
 class App(
-    var title: String = "Billionaire",
+    title: String = "Billionaire",
     theme: Theme = Theme.dark(),
     val config: AppConfig = AppConfig.fromEnvironment(),
 ) {
+    /**
+     * The terminal window (or tab) title. Set while the app runs, it updates the terminal at once; the
+     * previous title is restored on exit where the terminal supports it (xterm title stack).
+     */
+    var title: String = title
+        set(value) {
+            field = value
+            if (session == null) return
+            if (uiThread == null || Thread.currentThread() === uiThread) writeRaw(TerminalTitle.sequence(value))
+            else post { writeRaw(TerminalTitle.sequence(title)) }
+        }
+
     var theme: Theme = theme
         set(value) {
             field = value
@@ -221,6 +234,10 @@ class App(
         try {
             s.enterRawMode()
             s.enterAltScreen()
+            // save the current title on the terminal's title stack, restored when the app exits
+            s.enable(TerminalTitle.PUSH, TerminalTitle.POP)
+            s.write(TerminalTitle.sequence(title))
+            s.flush()
             val leftover = ArrayList<Event>()
             capabilities = probe(s, leftover)
             backend = createBackend(s, capabilities)
@@ -246,6 +263,7 @@ class App(
             running = false
             inputThread?.interrupt()
             runCatching { if (this::backend.isInitialized) backend.shutdown() }
+            session = null
             s.close()
         }
     }
